@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>求签 · Air Prayer Qian</title>
+<style>
+  :root { --red:#b3121b; --gold:#f5c542; --bg:#1a0b0b; --panel:#2a1010; --text:#fff5e6; --muted:#d9b99b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:radial-gradient(circle at top,#3a1212,var(--bg)); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; padding:10px 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center;
+    background:var(--panel); border-bottom:2px solid var(--gold); position:sticky; top:0; z-index:5; }
+  h1 { font-size:1.1rem; margin:0 8px 0 0; color:var(--gold); }
+  button { background:#4a1a1a; color:var(--text); border:1px solid var(--gold); border-radius:10px; padding:8px 12px;
+    font-size:.9rem; cursor:pointer; }
+  button:hover { background:#5c2020; }
+  button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  button.primary { background:var(--red); font-weight:700; }
+  label { font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  #wrap { flex:1; width:100%; display:flex; align-items:center; justify-content:center; padding:10px; min-height:0; }
+  #stage { position:relative; width:100%; max-width:1100px; aspect-ratio:4/3; max-height:calc(100vh - 160px);
+    min-height:420px; background:#000; border-radius:16px; overflow:hidden; border:3px solid var(--gold); }
+  #video, #overlay { position:absolute; inset:0; width:100%; height:100%; }
+  #video { object-fit:cover; }
+  .mirror #video, .mirror #overlay { transform:scaleX(-1); }
+  #status { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); text-align:center; color:var(--muted);
+    padding:20px; width:90%; }
+  #hud { position:absolute; left:0; right:0; bottom:0; padding:10px; text-align:center;
+    background:linear-gradient(transparent,rgba(0,0,0,.75)); font-size:1rem; }
+  #ringWrap { position:absolute; top:12px; right:12px; width:96px; height:96px; }
+  #ringWrap svg { transform:rotate(-90deg); }
+  #ringText { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800;
+    font-size:1.4rem; color:var(--gold); }
+
+  /* Result overlay */
+  #result { position:absolute; inset:0; overflow-y:auto; background:rgba(40,5,5,.92); padding:18px 14px; }
+  #resultInner { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; text-align:center; max-width:640px; margin:0 auto; }
+  .stick { width:64px; height:220px; background:linear-gradient(90deg,#c98b3a,#f0c27a,#c98b3a);
+    border-radius:10px 10px 4px 4px; border:2px solid #7a4a12; display:flex; align-items:center; justify-content:center;
+    writing-mode:vertical-rl; font-size:1.4rem; font-weight:800; color:var(--red); letter-spacing:4px; flex-shrink:0;
+    animation:drop .9s cubic-bezier(.2,1.4,.4,1) both; box-shadow:0 8px 30px rgba(245,197,66,.4); }
+  @keyframes drop { from { transform:translateY(-120%) rotate(-25deg); opacity:0; } to { transform:none; opacity:1; } }
+  #resNum { font-size:2.4rem; font-weight:900; color:var(--gold); }
+  #resSub { color:var(--muted); }
+  .btnRow { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+
+  /* Fortune poem panel */
+  #fortune { width:100%; background:#fff8e7; color:#3a1a0a; border:3px double var(--red); border-radius:12px;
+    padding:16px; text-align:left; animation:fade .5s ease both; }
+  @keyframes fade { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  #fortune h2 { margin:0 0 8px; font-size:1.15rem; color:var(--red); text-align:center; }
+  .level { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:800; color:#fff; margin-left:6px; }
+  .poem { font-size:1.25rem; line-height:1.9; text-align:center; font-weight:700; letter-spacing:2px; margin:10px 0;
+    font-family:"KaiTi","STKaiti","Kaiti SC","PingFang SC","Microsoft YaHei",serif; }
+  .poemEn { font-style:italic; text-align:center; color:#6b3d1f; font-size:.92rem; margin-bottom:12px; }
+  #fortune h3 { margin:12px 0 4px; font-size:1rem; color:var(--red); border-bottom:1px solid #e3c9a0; padding-bottom:3px; }
+  #fortune p { margin:4px 0; line-height:1.5; font-size:.95rem; }
+  .aspects { display:grid; grid-template-columns:auto 1fr; gap:6px 10px; font-size:.92rem; }
+  .aspects b { color:#7a1010; white-space:nowrap; }
+  .note { font-size:.75rem; color:#8a6a50; margin-top:12px; text-align:center; }
+
+  footer { font-size:.8rem; color:var(--muted); padding:6px 12px 12px; text-align:center; max-width:900px; }
+  .hidden { display:none !important; }
+  @media (prefers-reduced-motion:reduce) { .stick, #fortune { animation:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🙏 求签 Air Prayer Qian</h1>
+  <button id="startBtn" class="primary" type="button">Start camera</button>
+  <button id="flipBtn" type="button">🔄 Switch camera</button>
+  <button id="resetBtn" type="button">↺ Pray again</button>
+  <label><input id="easy" type="checkbox" /> Easy mode (one upright palm counts)</label>
+  <label><input id="showHand" type="checkbox" checked /> Show hand</label>
+</header>
+
+<div id="wrap">
+  <div id="stage" class="mirror">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div id="status">Tap <b>Start camera</b> and allow camera access.</div>
+    <div id="ringWrap" class="hidden">
+      <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+        <circle cx="48" cy="48" r="40" stroke="#ffffff33" stroke-width="8" fill="none"/>
+        <circle id="ring" cx="48" cy="48" r="40" stroke="#f5c542" stroke-width="8" fill="none"
+          stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+      </svg>
+      <div id="ringText">10</div>
+    </div>
+    <div id="hud" aria-live="polite">Put your palms together 🙏 in front of the camera</div>
+
+    <div id="result" class="hidden">
+      <div id="resultInner" aria-live="assertive">
+        <div class="stick" id="stick">第一签</div>
+        <div id="resNum">第 1 签</div>
+        <div id="resSub">Qian No. 1 of 99</div>
+        <div class="btnRow">
+          <button id="revealBtn" type="button" class="primary">📜 解签 Reveal fortune poem &amp; meaning</button>
+          <button id="againBtn" type="button">🙏 Pray again</button>
+        </div>
+        <div id="fortune" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  🙏 Put both palms together (fingers pointing up) in front of your chest and hold for <b>10 seconds</b>.
+  A random qian number (1–99) will appear — tap <b>解签</b> to reveal its fortune poem and meaning.
+  Turn on <b>Easy mode</b> if the camera can't detect both hands together.
+</footer>
+
+<script type="module">
+import { HandLandmarker, FilesetResolver } from
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+/* =====================================================================
+   FORTUNE DATA — original verses written for this app (for fun only).
+   Each qian number 1–99 always maps to the same level, poem and meaning.
+   ===================================================================== */
+const LEVELS = {
+  "上上": { name:"上上签", en:"Supreme Fortune", color:"#c8102e",
+    general:"Heaven smiles on you. The road ahead is open and bright; act with sincerity and success will follow naturally.",
+    a:[ ["一轮明月照山川","万里无云碧海天","A bright moon shines on hills and rivers; clear skies stretch for ten thousand miles"],
+        ["春风得意马蹄轻","金榜题名天下闻","Spring breeze lifts your steps; your name rises to the top of the list"],
+        ["紫气东来满庭芳","祥云瑞霭绕华堂","Auspicious purple mist comes from the east; blessed clouds surround the hall"],
+        ["龙腾四海展宏图","凤舞九天耀明珠","The dragon soars over four seas; the phoenix dances in nine heavens"],
+        ["桃李花开满园春","喜鹊登枝报佳音","Peach blossoms fill the garden; magpies sing of good news"] ],
+    b:[ ["莫问前程多少事","贵人扶持步步高","Ask not what lies ahead — helpful people will lift you higher"],
+        ["心诚自有神明佑","福禄双全喜盈门","A sincere heart is protected; fortune and prosperity fill your home"],
+        ["顺风扬帆千里去","功成名就在今朝","Sail with the wind a thousand miles; success arrives today"],
+        ["一家和乐添福寿","万事如意乐无忧","Family harmony brings blessings; all goes as you wish"],
+        ["金玉满堂人称羡","锦上添花更光辉","Gold and jade fill the hall; good fortune grows brighter still"] ],
+    career:["Promotion or recognition is near — step forward with confidence.","A new opportunity brings great progress; accept it.","Your hard work will be noticed by people in authority."],
+    wealth:["Income rises steadily; a pleasant windfall is possible.","Good time for planned investment — stay prudent.","Money flows in; share some of it to keep blessings flowing."],
+    love:["Harmony and joy; a good match or happy news is likely.","Relationships deepen; singles may meet someone special.","Family life is warm and peaceful."],
+    health:["Strong vitality — keep up good habits.","Minor issues recover quickly.","Energy is high; balance work and rest."],
+    study:["Examinations go smoothly; excellent results ahead.","Your efforts pay off — aim high.","Clear mind and strong memory; a good time to learn."],
+    advice:"Stay humble and grateful; give back to others." },
+
+  "上吉": { name:"上吉签", en:"Great Fortune", color:"#d9480f",
+    general:"Good fortune is on its way. With steady effort and patience, your wishes will be fulfilled.",
+    a:[ ["青松挺立在高冈","风雪无惧自昂扬","The green pine stands tall on the ridge, unafraid of wind and snow"],
+        ["细雨润物花自开","枯木逢春又发芽","Gentle rain nourishes all; dry wood sprouts again in spring"],
+        ["行船正遇顺水流","晴空万里任遨游","Your boat meets a favourable current; roam freely under clear skies"],
+        ["积善之家有余庆","耕耘必有好收成","A family that does good has blessings to spare; sowing brings harvest"],
+        ["东方渐白晓光明","鸡鸣唤醒好前程","The east grows bright; the rooster calls in a bright future"] ],
+    b:[ ["只须守正勤耕作","秋来满仓谷米香","Stay upright and diligent — autumn will fill your granary"],
+        ["贵人就在东南方","相逢一笑事皆成","A helpful person waits in the south-east; meet them and all succeeds"],
+        ["前程似锦莫心急","水到渠成自然通","A bright future awaits — be patient; it flows naturally into place"],
+        ["一步一步向上行","登高望远见光明","Climb step by step; from the heights you will see the light"],
+        ["家宅平安人和顺","所求诸事渐如心","Home is peaceful and people agreeable; wishes gradually come true"] ],
+    career:["Steady progress; your plans are on the right track.","Teamwork brings success — rely on good colleagues.","A mentor or senior will support you."],
+    wealth:["Gains come through consistent effort, not speculation.","Savings grow; avoid unnecessary spending.","A good month for careful financial planning."],
+    love:["Sincere communication brings two hearts closer.","Mutual understanding grows; good time to commit.","Family members support you."],
+    health:["Good health overall; keep a regular routine.","Exercise outdoors to refresh body and mind.","Recovery is smooth if you rest well."],
+    study:["Consistent revision will bring good grades.","Ask teachers for guidance — it helps greatly.","Your understanding deepens steadily."],
+    advice:"Persevere and keep a kind heart; success comes in its own time." },
+
+  "中吉": { name:"中吉签", en:"Moderate Fortune", color:"#2b8a3e",
+    general:"Things are moving in a positive direction, but not all at once. Be patient and plan carefully.",
+    a:[ ["半山云雾半山晴","路转峰回见分明","Half the mountain is mist, half is clear; round the bend the path appears"],
+        ["小舟慢慢过江心","风平浪静到彼岸","A small boat crosses the river slowly; calm waters bring it ashore"],
+        ["梅花经冬始吐香","寒尽自然暖风来","Plum blossoms bloom after winter; warmth follows the cold"],
+        ["月缺终有再圆时","花谢明年又满枝","The waning moon will be full again; fallen flowers return next year"],
+        ["种豆南山待时收","莫嫌禾苗长得慢","Sow beans on the hill and wait; don't complain that seedlings grow slowly"] ],
+    b:[ ["耐心等候时运至","勤俭持家福自来","Wait patiently for your time; diligence and thrift bring blessings"],
+        ["凡事三思而后行","稳中求进得安宁","Think twice before acting; steady progress brings peace"],
+        ["若能听取良言劝","渐入佳境好时光","Heed good advice and life gradually improves"],
+        ["莫贪近利失长远","守得云开见月明","Don't chase quick gains — wait for the clouds to part"],
+        ["一分耕耘一分得","日积月累见成功","Each effort brings its reward; success builds over time"] ],
+    career:["Progress is slow but real — don't give up.","Improve your skills now; opportunities come later.","Avoid office disputes; stay focused on your tasks."],
+    wealth:["Income is stable; avoid big risks.","Small gains are possible — save them.","Check budgets carefully before major purchases."],
+    love:["Some misunderstandings — talk calmly and openly.","Take things slowly; true feelings need time.","Spend more time with family."],
+    health:["Generally fine — watch your sleep and diet.","Minor fatigue; take regular breaks.","Light exercise improves your mood."],
+    study:["Results are average now but will improve with practice.","Focus on weak subjects first.","Plan a revision timetable and stick to it."],
+    advice:"Patience is your greatest strength right now." },
+
+  "中平": { name:"中平签", en:"Neutral Fortune", color:"#1971c2",
+    general:"Neither good nor bad — your future depends on your own choices. Keep steady and avoid rash decisions.",
+    a:[ ["平湖秋水静无波","不起风浪也无歌","The autumn lake is still; no waves, no songs"],
+        ["路分两岔费思量","左右为难意彷徨","The road forks in two; you hesitate between left and right"],
+        ["云遮月色半明暗","行人夜路须提灯","Clouds half-hide the moon; travellers at night must carry a lamp"],
+        ["守株待兔非良策","刻舟求剑枉费心","Waiting by the stump is no plan; marking the boat wastes effort"],
+        ["田中禾稻尚青青","离那收成还有时","The rice is still green; harvest is still some time away"] ],
+    b:[ ["安分守己保平安","莫生妄念惹事端","Stay content and safe; avoid wild ideas that cause trouble"],
+        ["多听长者一言劝","可避风波免祸殃","Listen to elders' advice to avoid storms and misfortune"],
+        ["静心修身待时变","机缘到时自然来","Calm your heart and improve yourself; opportunity comes when ready"],
+        ["凡事不宜操之急","慢工细活出精品","Don't rush; careful work produces the finest results"],
+        ["反求诸己寻因果","改过自新路更宽","Look within for the cause; change and the road widens"] ],
+    career:["Hold your position; this is not the time for a big change.","Review your goals and make a clearer plan.","Be careful with documents and promises."],
+    wealth:["Expenses may equal income — budget wisely.","Avoid lending large sums of money.","No windfall; rely on regular income."],
+    love:["Relationships are calm but need effort to grow.","Don't let small issues become big ones.","Singles: wait for the right person, don't settle."],
+    health:["Watch out for colds and stress.","Get enough sleep and drink water.","Have regular check-ups."],
+    study:["You need more focus — reduce distractions.","Review fundamentals before moving on.","Group study may help you stay motivated."],
+    advice:"Your fate is in your own hands — make wise, steady choices." },
+
+  "下签": { name:"下签", en:"Caution Fortune", color:"#5f3dc4",
+    general:"A period of challenges. Do not be discouraged — difficulties are temporary. Be careful, humble and patient, and good fortune will return.",
+    a:[ ["风急浪高船难行","乌云压顶雨纷纷","Strong wind and high waves make sailing hard; dark clouds bring rain"],
+        ["独木桥上过深溪","步步小心莫回头","Crossing a deep stream on a single log — step carefully"],
+        ["寒冬腊月雪满山","草木凋零待春还","Deep winter snow covers the hills; plants wait for spring"],
+        ["迷途羔羊夜未归","四顾茫茫路难寻","A lost lamb wanders at night; the way is hard to find"],
+        ["花开未及遇霜打","心中忧闷暂难开","Flowers struck by frost before blooming; worries weigh on the heart"] ],
+    b:[ ["但守本分勤修德","否极泰来终有时","Keep to your duty and cultivate virtue; good times follow bad"],
+        ["暂且忍耐莫强求","来年春暖花再开","Endure for now, don't force things; spring will bloom again"],
+        ["多行善事积阴德","贵人相助化凶吉","Do good deeds; helpers will turn misfortune into fortune"],
+        ["退一步时海阔天","放下执念得心安","Step back and the sea is wide; let go and find peace"],
+        ["谨言慎行防小人","平安度过是福气","Speak and act carefully; passing safely is itself a blessing"] ],
+    career:["Avoid major decisions or job changes for now.","Be careful of conflicts; stay professional.","Focus on learning — this phase will pass."],
+    wealth:["Avoid investments, gambling and lending money.","Guard against losses and scams.","Spend only on essentials."],
+    love:["Be patient and forgiving; avoid arguments.","Don't rush into commitments now.","Lean on family for support."],
+    health:["Take extra care of your health; see a doctor if unwell.","Rest more and reduce stress.","Be careful when travelling or doing sports."],
+    study:["Results may disappoint — keep trying, don't give up.","Ask for help early rather than late.","Build good habits; improvement will come."],
+    advice:"After the rain comes the rainbow 雨过天晴. Stay kind, stay strong." }
+};
+
+// Fixed level distribution for qian 1–99 (deterministic per number)
+function levelOf(n) {
+  const r = seeded(n * 7919)();
+  if (r < 0.12) return "上上";
+  if (r < 0.35) return "上吉";
+  if (r < 0.65) return "中吉";
+  if (r < 0.87) return "中平";
+  return "下签";
+}
+// Small deterministic PRNG so the same number always gives the same poem
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function getFortune(n) {
+  const key = levelOf(n), L = LEVELS[key], rnd = seeded(n * 104729 + 17);
+  const pick = arr => arr[Math.floor(rnd() * arr.length)];
+  const A = pick(L.a), B = pick(L.b);
+  return { key, L, lines:[A[0], A[1], B[0], B[1]], en:[A[2], B[2]],
+    career:pick(L.career), wealth:pick(L.wealth), love:pick(L.love), health:pick(L.health), study:pick(L.study) };
+}
+
+/* =====================================================================
+   CAMERA + HAND TRACKING
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const video=$("video"), overlay=$("overlay"), ctx=overlay.getContext("2d"), stage=$("stage");
+const statusEl=$("status"), hud=$("hud"), ring=$("ring"), ringText=$("ringText"), ringWrap=$("ringWrap");
+const HOLD_MS = 10000, GRACE_MS = 700, RING_LEN = 251.3;
+
+let landmarker=null, stream=null, running=false, facing="user", lastVT=-1;
+let prayStart=0, lastPrayingSeen=0, showingResult=false, currentQian=0;
+
+$("startBtn").addEventListener("click", start);
+$("flipBtn").addEventListener("click", async () => {
+  facing = facing === "user" ? "environment" : "user";
+  stage.classList.toggle("mirror", facing === "user");
+  if (running) { try { await startCamera(); } catch (e) { console.error(e); } }
+});
+$("resetBtn").addEventListener("click", reset);
+$("againBtn").addEventListener("click", reset);
+$("revealBtn").addEventListener("click", revealFortune);
+
+async function start() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    statusEl.innerHTML = "Camera not available. Open this page over <b>HTTPS</b> in Chrome, Edge or Safari.";
+    return;
+  }
+  $("startBtn").disabled = true;
+  try {
+    statusEl.textContent = "Loading hand-tracking model…";
+    if (!landmarker) await loadModel();
+    statusEl.textContent = "Starting camera…";
+    await startCamera();
+    statusEl.classList.add("hidden");
+    ringWrap.classList.remove("hidden");
+    $("startBtn").textContent = "Running";
+    running = true;
+    requestAnimationFrame(loop);
+  } catch (e) {
+    console.error(e);
+    statusEl.classList.remove("hidden");
+    statusEl.innerHTML = "Could not start: " + (e.message || e) + "<br><small>Check camera permission and HTTPS.</small>";
+    $("startBtn").disabled = false;
+  }
+}
+
+async function loadModel() {
+  const fs = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  const opts = d => ({
+    baseOptions: { modelAssetPath:
+      "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      delegate: d },
+    runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  try { landmarker = await HandLandmarker.createFromOptions(fs, opts("GPU")); }
+  catch { landmarker = await HandLandmarker.createFromOptions(fs, opts("CPU")); }
+}
+
+async function startCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio:false,
+    video: { facingMode: facing, width:{ideal:1280}, height:{ideal:720} } });
+  video.srcObject = stream;
+  await video.play();
+  if (!video.videoWidth) await new Promise(r => video.addEventListener("loadedmetadata", r, { once:true }));
+  overlay.width = video.videoWidth; overlay.height = video.videoHeight;
+  stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+}
+
+// ---------- Gesture detection ----------
+const d = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+function handSize(lm) { return d(lm[0], lm[9]); }
+function fingersExtended(lm) {
+  return [[8,6],[12,10],[16,14],[20,18]].filter(([t,p]) => d(lm[0],lm[t]) > d(lm[0],lm[p])*1.1).length >= 3;
+}
+function upright(lm) { return lm[12].y < lm[0].y - handSize(lm)*0.8; }
+
+function isPraying(hands) {
+  if (hands.length >= 2) {
+    const [a,b] = hands;
+    const size = (handSize(a)+handSize(b))/2;
+    return d(a[9], b[9]) < size*0.9 && d(a[12], b[12]) < size*0.9 && d(a[0], b[0]) < size*1.2
+      && upright(a) && upright(b);
+  }
+  if (hands.length === 1) {
+    const h = hands[0];
+    const narrow = d(h[5], h[17]) < handSize(h)*0.55;   // pressed palms often look like one narrow hand
+    if (upright(h) && fingersExtended(h) && (narrow || $("easy").checked)) return true;
+  }
+  return false;
+}
+
+// ---------- Loop ----------
+function loop() {
+  if (!running) return;
+  if (video.readyState >= 2 && video.currentTime !== lastVT) {
+    lastVT = video.currentTime;
+    const res = landmarker.detectForVideo(video, performance.now());
+    update(res.landmarks || []);
+  }
+  requestAnimationFrame(loop);
+}
+
+function update(hands) {
+  const W=overlay.width, H=overlay.height;
+  ctx.clearRect(0,0,W,H);
+  if ($("showHand").checked) hands.forEach(lm => drawHand(lm,W,H));
+  if (showingResult) return;
+
+  const now = performance.now();
+  if (isPraying(hands)) {
+    if (!prayStart) prayStart = now;
+    lastPrayingSeen = now;
+  } else if (prayStart && now - lastPrayingSeen > GRACE_MS) {
+    prayStart = 0;
+  }
+
+  const elapsed = prayStart ? now - prayStart : 0;
+  const p = Math.min(1, elapsed / HOLD_MS);
+  ring.setAttribute("stroke-dashoffset", (RING_LEN * (1-p)).toFixed(1));
+  ringText.textContent = Math.max(0, Math.ceil((HOLD_MS - elapsed)/1000));
+
+  if (!hands.length) hud.textContent = "No hands detected — put your palms together 🙏";
+  else if (!prayStart) hud.textContent = "Press your palms together, fingers pointing up 🙏";
+  else hud.textContent = `Praying… keep still 🙏 ${Math.max(0, Math.ceil((HOLD_MS-elapsed)/1000))}s`;
+
+  if (prayStart) {
+    ctx.fillStyle = `rgba(245,197,66,${0.08 + 0.12*p})`;
+    ctx.fillRect(0,0,W,H);
+  }
+  if (p >= 1) drawQian();
+}
+
+function drawHand(lm,W,H) {
+  const L=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+           [9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+  ctx.strokeStyle="rgba(245,197,66,.8)"; ctx.lineWidth=3;
+  L.forEach(([a,b]) => { ctx.beginPath(); ctx.moveTo(lm[a].x*W,lm[a].y*H); ctx.lineTo(lm[b].x*W,lm[b].y*H); ctx.stroke(); });
+  ctx.fillStyle="#ff4d4d";
+  lm.forEach(p => { ctx.beginPath(); ctx.arc(p.x*W,p.y*H,4,0,Math.PI*2); ctx.fill(); });
+}
+
+/* =====================================================================
+   QIAN DRAW + REVEAL
+   ===================================================================== */
+function randomQian() {
+  const buf = new Uint32Array(1); let n;
+  do { crypto.getRandomValues(buf); n = buf[0] % 128; } while (n >= 99);   // unbiased 0–98
+  return n + 1;
+}
+function toChinese(n) {
+  const D = ["","一","二","三","四","五","六","七","八","九"];
+  if (n < 10) return D[n];
+  const t = Math.floor(n/10), o = n%10;
+  return (t === 1 ? "" : D[t]) + "十" + D[o];
+}
+
+function drawQian() {
+  showingResult = true; prayStart = 0;
+  currentQian = randomQian();
+  const n = currentQian;
+  $("stick").textContent = `第${toChinese(n)}签`;
+  $("resNum").textContent = `第 ${n} 签`;
+  $("resSub").textContent = `Qian No. ${n} of 99`;
+  $("fortune").classList.add("hidden");
+  $("fortune").innerHTML = "";
+  $("revealBtn").classList.remove("hidden");
+  $("result").classList.remove("hidden");
+  $("result").scrollTop = 0;
+  const s = $("stick"); s.style.animation = "none"; void s.offsetWidth; s.style.animation = "";
+  hud.textContent = `Your qian is number ${n}`;
+  if (navigator.vibrate) navigator.vibrate([80,60,80]);
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+
+function revealFortune() {
+  if (!currentQian) return;
+  const f = getFortune(currentQian), L = f.L;
+  const box = $("fortune");
+  box.innerHTML = `
+    <h2>第${toChinese(currentQian)}签 · Qian No. ${currentQian}
+      <span class="level" style="background:${L.color}">${esc(L.name)}</span></h2>
+    <p style="text-align:center;margin:0;color:#6b3d1f">${esc(L.en)}</p>
+    <div class="poem">${f.lines.map(esc).join("，<br>").replace(/，<br>([^<]*)$/, "，<br>$1。")}</div>
+    <div class="poemEn">${esc(f.en[0])};<br>${esc(f.en[1])}.</div>
+    <h3>📖 签意 General Meaning</h3>
+    <p>${esc(L.general)}</p>
+    <h3>🔮 解曰 Interpretation</h3>
+    <div class="aspects">
+      <b>💼 事业 Career</b><span>${esc(f.career)}</span>
+      <b>💰 财运 Wealth</b><span>${esc(f.wealth)}</span>
+      <b>❤️ 姻缘 Love</b><span>${esc(f.love)}</span>
+      <b>🩺 健康 Health</b><span>${esc(f.health)}</span>
+      <b>📚 学业 Study</b><span>${esc(f.study)}</span>
+    </div>
+    <h3>🙏 劝言 Advice</h3>
+    <p>${esc(L.advice)}</p>
+    <div class="note">Original verses created for this app, for entertainment only — not the official poem of any temple.</div>`;
+  box.classList.remove("hidden");
+  $("revealBtn").classList.add("hidden");
+  box.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+function reset() {
+  showingResult = false; prayStart = 0; currentQian = 0;
+  $("result").classList.add("hidden");
+  $("fortune").classList.add("hidden");
+  $("revealBtn").classList.remove("hidden");
+  ring.setAttribute("stroke-dashoffset", RING_LEN);
+  ringText.textContent = "10";
+  hud.textContent = "Put your palms together 🙏 in front of the camera";
+}
+</script>
+</body>
+</html>
